@@ -23,7 +23,8 @@ public class Shooter {
     public static final String FLYWHEEL_NAME = "pm";
     public static final String GATE_NAME = "blocker";
 
-    public static final double AUTO_FLYWHEEL_POWER = 0.56;
+    // Fixed flywheel speed, used by both Auton and the driver TeleOp.
+    public static final double FLYWHEEL_POWER = 0.56;
 
     // Gate angles, measured from servo position 0. Closed holds pollen back; open feeds the flywheel.
     public static final double GATE_RANGE_DEG = 300;
@@ -68,7 +69,7 @@ public class Shooter {
     // ===================== Commands (Auton) =====================
     /** Start the flywheel and leave it running so it builds speed before the first shot. */
     public Command spinUp() {
-        return instant(() -> setFlywheelPower(AUTO_FLYWHEEL_POWER));
+        return instant(() -> setFlywheelPower(FLYWHEEL_POWER));
     }
 
     public Command openGate() {

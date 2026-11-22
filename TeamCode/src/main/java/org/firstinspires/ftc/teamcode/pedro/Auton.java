@@ -19,7 +19,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 /**
  * Red-side autonomous on the ourPaths route.
  *
- * INIT: gate closed (90 deg), flower intake straight up (0 deg), turret calibration on Gamepad 1.
+ * INIT: gate closed (90 deg), turret calibration on Gamepad 1.
  * The flywheel spins from START until the last shot. Every mechanism and the drivetrain
  * are stopped by STOP_ALL_SECONDS so nothing is moving when AUTO ends.
  */
@@ -49,11 +49,14 @@ public class Auton extends OpMode {
                 // Build flywheel speed now and keep it on. Transfer at full power.
                 shooter.spinUp(),
                 intake.full(),
+                waitMs(1000),
 
                 // Path 1: opening shot
                 follow(follower, paths.moveToOpeningShotPosition()),
                 shootWhenCentered(shooter.shootFour()),
+                waitMs(1000),
                 intake.slow(),
+
 
                 // Path 2 / 2.5: loading zone pickup
                 follow(follower, paths.loadingZoneApproach()),
@@ -68,8 +71,7 @@ public class Auton extends OpMode {
                 shootWhenCentered(shooter.shootLoadedBalls()),
                 intake.slow(),
 
-                // Path 4: upper flower pickup, flower intake down
-                intake.rampDown(),
+                // Path 4: upper flower pickup
                 follow(follower, paths.moveToUpperFlower()),
                 intake.full(),
                 waitMs(PICKUP_PAUSE_MS),
@@ -81,12 +83,11 @@ public class Auton extends OpMode {
                 shootWhenCentered(shooter.shootLoadedBalls()),
                 intake.slow(),
 
-                // Path 6: lower field pickup, then flower intake back up
+                // Path 6: lower field pickup
                 follow(follower, paths.moveToLowerField()),
                 intake.full(),
                 waitMs(PICKUP_PAUSE_MS),
                 intake.slow(),
-                intake.rampUp(),
 
                 // Path 7: final shot. Then stop everything except the drivetrain.
                 follow(follower, paths.moveToShoot()),
@@ -125,7 +126,7 @@ public class Auton extends OpMode {
         storePose.autonomousEndPose = null;
         RobotState.alliance = HiveTargets.Alliance.RED;
         shooter = new Shooter(hardwareMap); // gate closed
-        intake = new Intake(hardwareMap);   // flower intake up
+        intake = new Intake(hardwareMap);   // intake off
         follower = Constants.create(hardwareMap);
         follower.setPose(paths.getStartPose());
         follower.update();

@@ -22,7 +22,6 @@ public class TurretController {
     private boolean fromAuto;
     private boolean knownFieldPose;
     private boolean aimEnabled = true;
-    private Boolean upperCell;
 
     public TurretController(HardwareMap hardwareMap) {
         Turret configuredTurret;
@@ -99,28 +98,23 @@ public class TurretController {
     public void updateTeleOp(Pose pose, Gamepad gamepad, Telemetry telemetry) {
         if (gamepad.x && !previousX) aimEnabled = !aimEnabled;
         previousX = gamepad.x;
-        if (gamepad.dpad_up) upperCell = true;
-        if (gamepad.dpad_down) upperCell = false;
         if (turret != null && turret.hasCableCalibration()) {
             if (aimEnabled && knownFieldPose && canUsePose(pose)) {
-                double[] cell = upperCell == null
-                        ? hives.select(pose.x(), pose.y(), RobotState.alliance)
-                        : hives.cell(upperCell, RobotState.alliance);
-                turret.setGoal(cell);
+                double[] hive = hives.center(RobotState.alliance);
+                turret.setGoal(hive);
                 turret.trackGoal();
-                telemetry.addData("Hive target", "%.1f in / %.1f in", cell[0], cell[1]);
+                telemetry.addData("Hive center", "%.1f in / %.1f in", hive[0], hive[1]);
             } else {
                 turret.off();
             }
             turret.update(pose.x(), pose.y(), pose.heading());
         }
-        telemetry.addData("Auto-aim (X toggles)", aimEnabled ? "On" : "Off");
+        telemetry.addData("Auto-aim (Square/X toggles)", aimEnabled ? "On" : "Off");
         if (!knownFieldPose) {
             telemetry.addLine("Auto-aim needs Auton's end pose or a confirmed practice pose.");
         } else if (aimEnabled && !canUsePose(pose)) {
             telemetry.addLine("Auto-aim paused while Pinpoint is unavailable.");
         }
-        telemetry.addLine("D-pad up/down selects the raised Hive cell.");
         showTurret(telemetry);
     }
 
@@ -142,7 +136,7 @@ public class TurretController {
             if (!turret.getFault().isEmpty()) {
                 telemetry.addData("Turret stopped", turret.getFault());
             } else if (turret.getMode() == Turret.Mode.TRACK_GOAL && Double.isNaN(turret.getTarget())) {
-                telemetry.addLine("Aim paused. Toggle X off/on or select the other cell to reacquire.");
+                telemetry.addLine("Aim paused at a cable limit. Toggle Square/X off and on to reacquire.");
             }
         }
     }
