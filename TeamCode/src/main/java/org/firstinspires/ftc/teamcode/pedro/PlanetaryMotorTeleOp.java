@@ -8,13 +8,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 /**
- * Main driver TeleOp, two drivers. The turret auto-aims at the center of the alliance's Hive.
- *
- * INIT (Gamepad 1):
- *   Cross / A           turret calibration mark (or confirm the saved calibration)
- *   Square / X          clear the turret calibration and redo it
- *   D-pad left / right  alliance: red / blue
- *   Circle / B          confirm the robot is at the practice start pose (only if Auton didn't run)
+ * Main driver TeleOp, two drivers. The turret is not used at all: no turret code runs, so its
+ * servo gets no power and no turret calibration is needed.
  *
  * Gamepad 1 - DRIVER (drivetrain only), PlayStation / Xbox names:
  *   Left stick          drive (field-centric)
@@ -26,7 +21,6 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
  *   L2 / LT (hold)      intake
  *   Circle / B (hold)   reverse intake
  *   R2 / RT (hold)      SHOOT: opens the ball blocker and runs the transfer at full power
- *   Square / X          turret auto-aim on/off (toggle off and on if aim pauses at a limit)
  *   D-pad up / down     intake speed +0.05 / -0.05
  *
  * The flywheel runs at a fixed Shooter.FLYWHEEL_POWER (0.56) from START to the end.
@@ -43,11 +37,14 @@ public class PlanetaryMotorTeleOp extends OpMode {
     // Field heading the driver treats as "forward" on the stick. 0 deg = the way the robot
     // faces at the Auton / practice start pose, away from the alliance wall.
     private static final double DRIVER_FORWARD_HEADING = Math.toRadians(0);
+    // Left/right were backwards, so both are flipped. If only one was wrong, set that one back to 1.
+    private static final double STRAFE_SIGN = -1;   // left stick left/right
+    private static final double TURN_SIGN = -1;     // right stick left/right
 
     private Follower follower;
     private Shooter shooter;
     private Intake intake;
-    private TurretController turret;
+    private boolean fromAuto;
 
     private double driverForward = DRIVER_FORWARD_HEADING;
     private boolean slowMode = false;
@@ -59,21 +56,23 @@ public class PlanetaryMotorTeleOp extends OpMode {
         intake = new Intake(hardwareMap);   // intake off
 
         follower = Constants.create(hardwareMap);
-        turret = new TurretController(hardwareMap);
         // Starts from Auton's end pose if Auton just ran, otherwise the practice start pose.
-        turret.seedTeleOpPose(follower);
+        Pose end = storePose.autonomousEndPose;
+        fromAuto = end != null;
+        follower.setPose(fromAuto ? end : storePose.PRACTICE_START_POSE);
+        follower.update();
     }
 
     @Override
     public void init_loop() {
-        // Gamepad 1: alliance (D-pad L/R), confirm practice pose (B), turret calibration (A, X redo).
-        turret.teleOpInit(gamepad1, telemetry);
+        telemetry.addData("Starting pose", fromAuto ? "From Auton" : "Practice start pose");
+        telemetry.addLine("Gamepad 1 drives. Gamepad 2 runs intake and shooting.");
         telemetry.update();
     }
 
     @Override
     public void start() {
-        turret.startTeleOp();
+        if (fromAuto) storePose.autonomousEndPose = null;
         driverForward = DRIVER_FORWARD_HEADING;
         slowMode = false;
         intakePower = START_INTAKE_POWER;
@@ -88,8 +87,8 @@ public class PlanetaryMotorTeleOp extends OpMode {
         double speed = slowMode ? SLOW_SPEED : 1.0;
         DrivePowers powers = ManualDrive.fieldCentric(
                 -gamepad1.left_stick_y * speed,
-                gamepad1.left_stick_x * speed,
-                gamepad1.right_stick_x * speed,
+                STRAFE_SIGN * gamepad1.left_stick_x * speed,
+                TURN_SIGN * gamepad1.right_stick_x * speed,
                 follower.pose().heading() - driverForward
         );
         follower.manual(powers);
@@ -118,10 +117,7 @@ public class PlanetaryMotorTeleOp extends OpMode {
             intake.setPower(0);
         }
 
-        // ===================== Turret: auto-aim at the Hive center =====================
-        // Gamepad 2 Square/X toggles auto-aim. Nothing else on Gamepad 2 is read by the turret.
         Pose pose = follower.pose();
-        turret.updateTeleOp(pose, gamepad2, telemetry);
 
         // ===================== Telemetry =====================
         telemetry.addLine("--- Driver 1 ---");
@@ -132,7 +128,7 @@ public class PlanetaryMotorTeleOp extends OpMode {
         telemetry.addData("Intake speed", "%.2f", intakePower);
         telemetry.addData("Flywheel", "%.2f (fixed)", Shooter.FLYWHEEL_POWER);
         telemetry.addLine("G1: sticks drive | L1 slow | Share reset fwd");
-        telemetry.addLine("G2: L2 intake | O reverse | R2 shoot | □ aim | D-pad U/D intake speed");
+        telemetry.addLine("G2: L2 intake | O reverse | R2 shoot | D-pad U/D intake speed");
         telemetry.update();
     }
 
@@ -140,6 +136,5 @@ public class PlanetaryMotorTeleOp extends OpMode {
     public void stop() {
         if (shooter != null) shooter.stop();
         if (intake != null) intake.stop();
-        if (turret != null) turret.stop();
     }
 }
