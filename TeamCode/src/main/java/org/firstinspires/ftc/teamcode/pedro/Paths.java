@@ -15,7 +15,8 @@ final class Paths {
         WAIT_THEN_DRIVE(DEGREES.of(21.8785, 132.5365, 270),
                 DEGREES.of(13.6736, 118.1184, 0), DEGREES.of(22.1081, 118.737, 310)),
         PATH_3(DEGREES.of(10.9452, 71.7473, 90), DEGREES.of(10.2397, 95.5266, 90)),
-        PATH_4(DEGREES.of(9.3704, 132.6131, 90), DEGREES.of(9.5115, 122.3509, 90));
+        // Path 4: start (15, 132) -> slide to (10, 132) -> drive to (10, 122), facing 90 deg.
+        PATH_4(DEGREES.of(15, 132, 90), DEGREES.of(10, 122, 90), DEGREES.of(10, 132, 90));
 
 
         private final Pose start;
