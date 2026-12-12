@@ -3,6 +3,8 @@ package org.firstinspires.ftc.teamcode.pedro;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 
 /**
  * Test OpMode for finding servo positions. Nothing else on the robot moves.
@@ -58,7 +60,7 @@ public class ServoTuner extends OpMode {
     }
 
     private final Tuned[] servos = {
-            new Tuned("Gate (blocker)", Shooter.GATE_NAME, true, 1, 10,
+            new Tuned("Gate (blocker)", "blocker", true, 1, 10,
                     "GATE_CLOSED_DEG", Shooter.GATE_CLOSED_DEG,
                     "GATE_OPEN_DEG", Shooter.GATE_OPEN_DEG,
                     "Shooter.java")
@@ -71,8 +73,9 @@ public class ServoTuner extends OpMode {
         for (Tuned t : servos) {
             t.servo = hardwareMap.tryGet(Servo.class, t.configName);
             // Same 300-degree setup as Shooter, so the degrees here match the code.
-            if (t.servo != null && t.degrees) Shooter.useFullServoRange(t.servo);
-            t.value = t.codeA;
+            if (t.servo instanceof ServoImplEx && t.degrees) {
+                ((ServoImplEx) t.servo).setPwmRange(new PwmControl.PwmRange(500, 2500));
+            }            t.value = t.codeA;
             t.apply();
         }
     }

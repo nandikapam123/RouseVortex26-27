@@ -5,6 +5,7 @@ import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Matrix;
+import com.pedropathing.math.Pose;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
@@ -32,8 +33,8 @@ public class Constants {
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pin");
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(-2.478898566538893);
-        c.yPodOffset.set(-0.6778341578686331);
+        c.xPodOffset.set(-0.9452713192917231);
+        c.yPodOffset.set(0.5981741552277813);
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
@@ -41,29 +42,37 @@ public class Constants {
     });
     public static ForesightConfig foresightConfig = new ForesightConfig(
             c -> {
-                Controller primaryTranslationalForward = Controller.proportional(0.3682684532818794);
-                Controller secondaryTranslationalForward = Controller.proportional(0.13606535317335108);
-                Controller primaryTranslationalLateral = Controller.proportional(0.5681564441134274);
-                Controller secondaryTranslationalLateral = Controller.proportional(0.2099186246801245);
+                Controller primaryTranslationalForward = Controller.proportional(0.3592928385805512);
+                Controller secondaryTranslationalForward = Controller.proportional(0.13274910337405224);
+                Controller primaryTranslationalLateral = Controller.proportional(0.5139249297072043);
+                Controller secondaryTranslationalLateral = Controller.proportional(0.1898815291997783);
 
                 c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
                 c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
 
-                c.coast.set(Controller.proportionalFeedforward(0.015328671187940185));
-                c.brake.set(Controller.proportionalFeedforward(0.013029370509749156));
+                c.coast.set(Controller.proportionalFeedforward(0.014140301661051192));
+                c.brake.set(Controller.proportionalFeedforward(0.012019256411893513));
 
-                c.headingFeedback.set(Controller.proportional(6.454002198045883));
-                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.048922817067824045, 0.007647080635495815));
+                c.headingFeedback.set(Controller.proportional(6.6808696428369645));
+                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.046823188812206804, 0.009551336003386613));
 
-                c.linearBrakeCoefficients.set(Matrix.diag(0.053400790139360055, 0.04954048348901715));
-                c.quadraticBrakeCoefficients.set(Matrix.diag(0.0015764039161384365, 0.002021511913934666));
+                c.linearBrakeCoefficients.set(Matrix.diag(0.10814762174146601, 0.07071892480028011));
+                c.quadraticBrakeCoefficients.set(Matrix.diag(9.387224364799569E-4, 0.0013880573193564634));
 
-                c.maxAchievableForwardVelocity.set(58.899062556578954);
-                c.maxAchievableStrafeVelocity.set(47.411932364797636);
-                c.naturalForwardDeceleration.set(55.138876039123126);
-                c.naturalStrafeDeceleration.set(84.24450387971432);
+                c.maxAchievableForwardVelocity.set(63.392931303803856);
+                c.maxAchievableStrafeVelocity.set(52.29557532760614);
+                c.naturalForwardDeceleration.set(36.774407535790694);
+                c.naturalStrafeDeceleration.set(69.15035632458726);
             }
     );
+    static GoBildaPinpointDriver getPinpoint(HardwareMap hardwareMap) {
+        return hardwareMap.tryGet(GoBildaPinpointDriver.class, localizerConfig.name.get());
+    }
+    static boolean hasValidPose(GoBildaPinpointDriver pinpoint, Pose pose) {
+        return pinpoint != null && pinpoint.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY
+                && pose != null && Double.isFinite(pose.x())
+                && Double.isFinite(pose.y()) && Double.isFinite(pose.heading());
+    }
     public static Follower create(HardwareMap hardwareMap) {
         return new Follower(
                 new PinpointLocalizer(hardwareMap, localizerConfig),
