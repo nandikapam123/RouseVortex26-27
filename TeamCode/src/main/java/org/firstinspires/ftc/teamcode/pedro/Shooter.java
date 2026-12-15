@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Shooter {
-    static final double SHOOTER_POWER = 0.75;
+    static final double SHOOTER_POWER = 0.76;
     static final double GATE_CLOSED_DEG = 90.0;
     static final double GATE_OPEN_DEG = 180.0;
     static final String MOTOR_NAME = "pm";

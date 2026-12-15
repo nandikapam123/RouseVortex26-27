@@ -15,8 +15,8 @@ final class Paths {
         WAIT_THEN_DRIVE(DEGREES.of(21.8785, 132.5365, 270),
                 DEGREES.of(13.6736, 118.1184, 0), DEGREES.of(22.1081, 118.737, 310)),
         PATH_3(DEGREES.of(10.9452, 71.7473, 90), DEGREES.of(10.2397, 95.5266, 90)),
-        // Path 4: start (15, 132) -> slide to (10, 132) -> drive to (10, 122), facing 90 deg.
-        PATH_4(DEGREES.of(15, 132, 90), DEGREES.of(10, 122, 90), DEGREES.of(10, 132, 90));
+        // Path 4: straight from (9, 132) to (9, 95), facing 90 deg the whole way.
+        PATH_4(DEGREES.of(9, 132, 90), DEGREES.of(9, 95, 90));
 
 
         private final Pose start;
@@ -35,6 +35,20 @@ final class Paths {
 
         Pose startPose(Alliance alliance) {
             return forAlliance(start, alliance);
+        }
+
+        /** Start -> second pose (the middle point). Only for routes that have one. */
+        Path buildFirstLeg(Alliance alliance) {
+            Pose from = startPose(alliance);
+            Pose middle = forAlliance(intermediate, alliance);
+            return com.pedropathing.api.Paths.line(from, middle).linear(from, middle);
+        }
+
+        /** Second pose (the middle point) -> end. Only for routes that have one. */
+        Path buildSecondLeg(Alliance alliance) {
+            Pose middle = forAlliance(intermediate, alliance);
+            Pose to = forAlliance(end, alliance);
+            return com.pedropathing.api.Paths.line(middle, to).linear(middle, to);
         }
 
         Path build(Alliance alliance) {

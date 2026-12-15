@@ -2,71 +2,65 @@ package org.firstinspires.ftc.teamcode.pedro;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
+/**
+ * Auton shooting, the same way R2 does it in TeleOp.
+ *   spinUp()       flywheel on (do this early so it is at speed when the robot arrives)
+ *   feed(true)     blocker open + transfer at full power: the balls go out
+ *   stop()         flywheel and transfer off, blocker closed
+ *
+ * Uses the same blocker angles as TeleOp (Shooter.GATE_CLOSED_DEG / GATE_OPEN_DEG) with the
+ * same full 300-degree servo range, so tuning them in Shooter.java fixes both.
+ * Any missing part is skipped, and the screen says which one.
+ */
 final class AutoScoring {
-    // Set these to the measured positions for the installed blocker horn.
     static final String BLOCKER_NAME = "blocker";
-    static final double BLOCKER_CLOSED = Double.NaN;
-    static final double BLOCKER_OPEN = Double.NaN;
-
-    private static final double SPIN_UP_SECONDS = 1.0;
-    private static final double FEED_SECONDS = 1.5;
-
-    private enum Stage { READY, SPINNING_UP, FEEDING, DONE }
+    private static final double SERVO_RANGE_DEG = 300.0;
 
     private final Servo blocker;
     private final Shooter shooter;
-    private Stage stage = Stage.DONE;
-    private double stageStarted;
+    private final Intake intake;
     private String status;
 
     AutoScoring(HardwareMap hardwareMap) {
         blocker = hardwareMap.tryGet(Servo.class, BLOCKER_NAME);
-        DcMotor motor = hardwareMap.tryGet(DcMotor.class, "pm");
-        shooter = motor == null ? null : new Shooter(motor);
-        boolean positionsConfigured = validPosition(BLOCKER_CLOSED) && validPosition(BLOCKER_OPEN)
-                && BLOCKER_CLOSED != BLOCKER_OPEN;
+        if (blocker instanceof ServoImplEx) {
+            ((ServoImplEx) blocker).setPwmRange(new PwmControl.PwmRange(500, 2500));
+        }
+        DcMotor flywheel = hardwareMap.tryGet(DcMotor.class, Shooter.MOTOR_NAME);
+        shooter = flywheel == null ? null : new Shooter(flywheel);
+        intake = hardwareMap.tryGet(DcMotor.class, Intake.MOTOR_NAME) == null ? null : new Intake(hardwareMap);
         closeBlocker();
+
         if (blocker == null) {
             status = "Configure a positional servo named " + BLOCKER_NAME;
-        } else if (!positionsConfigured) {
-            status = "Set the blocker open and closed positions in AutoScoring.java";
         } else if (shooter == null) {
-            status = "Configure shooter motor " + "pm";
+            status = "Configure shooter motor " + Shooter.MOTOR_NAME;
+        } else if (intake == null) {
+            status = "Configure intake motor " + Intake.MOTOR_NAME;
         } else {
-            stage = Stage.READY;
-            status = "Shooter and blocker configured";
+            status = "Shooter, blocker and transfer configured";
         }
     }
 
-    void update(double elapsed, Telemetry telemetry) {
-        switch (stage) {
-            case READY:
-                shooter.setPower(Shooter.SHOOTER_POWER);
-                stageStarted = elapsed;
-                stage = Stage.SPINNING_UP;
-                status = "Spinning up with blocker closed";
-                break;
-            case SPINNING_UP:
-                if (elapsed - stageStarted >= SPIN_UP_SECONDS) {
-                    blocker.setPosition(BLOCKER_OPEN);
-                    stageStarted = elapsed;
-                    stage = Stage.FEEDING;
-                    status = "Blocker open";
-                }
-                break;
-            case FEEDING:
-                if (elapsed - stageStarted >= FEED_SECONDS) {
-                    stop();
-                    status = "Feed window complete";
-                }
-                break;
-            case DONE:
-                break;
+    void spinUp() {
+        if (shooter != null) shooter.setPower(Shooter.SHOOTER_POWER);
+        status = "Flywheel spinning";
+    }
+
+    void feed(boolean on) {
+        if (on) {
+            openBlocker();
+            if (intake != null) intake.setPower(Intake.FULL_POWER);   // push the balls into the flywheel
+            status = "Shooting: blocker open, transfer running";
+        } else {
+            closeBlocker();
+            if (intake != null) intake.stop();
         }
-        showStatus(telemetry);
     }
 
     void showStatus(Telemetry telemetry) {
@@ -74,16 +68,17 @@ final class AutoScoring {
     }
 
     void stop() {
-        stage = Stage.DONE;
         closeBlocker();
         if (shooter != null) shooter.stop();
+        if (intake != null) intake.stop();
+        status = "Stopped";
+    }
+
+    private void openBlocker() {
+        if (blocker != null) blocker.setPosition(Shooter.GATE_OPEN_DEG / SERVO_RANGE_DEG);
     }
 
     private void closeBlocker() {
-        if (blocker != null && validPosition(BLOCKER_CLOSED)) blocker.setPosition(BLOCKER_CLOSED);
-    }
-
-    private static boolean validPosition(double position) {
-        return Double.isFinite(position) && position >= 0.0 && position <= 1.0;
+        if (blocker != null) blocker.setPosition(Shooter.GATE_CLOSED_DEG / SERVO_RANGE_DEG);
     }
 }
