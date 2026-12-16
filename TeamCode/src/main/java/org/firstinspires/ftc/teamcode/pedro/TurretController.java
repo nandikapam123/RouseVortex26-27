@@ -132,7 +132,16 @@ public class TurretController {
         if (turret == null || !turret.hasCableCalibration()) {
             telemetry.addLine("Turret unavailable. Check hardware and complete INIT calibration.");
         } else {
-            telemetry.addData("Turret", "%s at %.1f deg", turret.getMode(), Math.toDegrees(turret.getAngle()));
+            double angle = turret.getAngle();
+            telemetry.addData("Turret", "%s at %.1f deg", turret.getMode(), Math.toDegrees(angle));
+            double target = turret.getTarget();
+            if (Double.isFinite(target)) {
+                telemetry.addData("Turret target / error / power", "%.1f deg / %.1f deg / %.2f",
+                        Math.toDegrees(target), Math.toDegrees(target - angle), turret.getPower());
+            }
+            if (!turret.getWarning().isEmpty()) {
+                telemetry.addData("Turret warning", turret.getWarning());
+            }
             if (!turret.getFault().isEmpty()) {
                 telemetry.addData("Turret stopped", turret.getFault());
             } else if (turret.getMode() == Turret.Mode.TRACK_GOAL && Double.isNaN(turret.getTarget())) {

@@ -43,8 +43,8 @@ public class Turret {
     public static double kP = 1.2;     // power per rad of error
     public static double kD = 0.03;    // power per rad/s of (target speed - turret speed)
     public static double kV = 0.10;    // feedforward: power per rad/s of target motion
-    public static double kS = 0.06;    // static friction / servo deadband
-    public static double MAX_POWER = 0.22;
+    public static double kS = 0.12;    // static friction / servo deadband (was 0.06: too weak to start the turret)
+    public static double MAX_POWER = 0.35;   // was 0.22; the joystick moves it smoothly at 0.3
     public static double TOLERANCE = Math.toRadians(1.5);
     public static double RATE_FILTER = 0.3;
 
@@ -96,8 +96,19 @@ public class Turret {
     private long progressTime;
     private double progressAngle;
     private int powerSign;
-    private static final long NO_PROGRESS_NS = 500_000_000L;
     private static final double MIN_PROGRESS = Math.toRadians(0.5);
+    // Safety checks. They used to shut the turret off for the rest of the OpMode the first time
+    // it moved 0.5 deg the wrong way (a bump, a hand push, coasting after a direction change) or
+    // didn't move for 0.5 s (too little power). Now: a wrong-way move pauses briefly and retries,
+    // and only 3 wrong-way moves in a row (a truly backwards servo) stop it for good.
+    // Not moving only shows a warning and keeps trying.
+    private static final double WRONG_WAY_LIMIT = Math.toRadians(5);
+    private static final long WRONG_WAY_RETRY_NS = 300_000_000L;
+    private static final int WRONG_WAY_MAX_TRIES = 3;
+    private static final long STALL_WARN_NS = 1_000_000_000L;
+    private long cooldownUntil = 0;
+    private int wrongWayCount = 0;
+    private String warning = "";
 
     /**
      * @param encoderName name of the Control Hub MOTOR PORT whose encoder jack the
@@ -270,6 +281,7 @@ public class Turret {
     public double getPower()      { return lastPower; }
     public Mode getMode()         { return mode; }
     public String getFault()     { return fault; }
+    public String getWarning()   { return warning; }
     public boolean isHomed()      { return RobotState.turretZeroValid; }
     public boolean homingFailed() { return homingFailed; }
     public boolean hasHomeSwitch(){ return homeSwitch != null; }
@@ -330,6 +342,7 @@ public class Turret {
         double error = target - current;
         if (mode == Mode.HOLD_ANGLE && Math.abs(error) <= TOLERANCE) {
             powerSign = 0;
+            warning = "";
             setPower(0);
             return;
         }
@@ -397,26 +410,41 @@ public class Turret {
     }
 
     private void driveWithEncoderCheck(double power, double current) {
-        int direction = (int) Math.signum(power);
         long now = System.nanoTime();
+        if (now < cooldownUntil) {          // short pause after a wrong-way move
+            powerSign = 0;
+            setPower(0);
+            return;
+        }
+        int direction = (int) Math.signum(power);
         if (direction != powerSign || direction == 0) {
             powerSign = direction;
             progressTime = now;
             progressAngle = current;
         } else {
             double progress = direction * (current - progressAngle);
-            if (progress < -MIN_PROGRESS) {
-                fault = "Turret moved the wrong way. Check servo direction.";
-                off();
+            if (progress < -WRONG_WAY_LIMIT) {
+                wrongWayCount++;
+                String fix = "set SERVO_REVERSED = " + (SERVO_REVERSED ? "false" : "true") + " in Turret.java";
+                if (wrongWayCount >= WRONG_WAY_MAX_TRIES) {
+                    fault = "Turret keeps moving the wrong way: " + fix + ".";
+                    off();
+                    return;
+                }
+                warning = "Moved the wrong way (" + wrongWayCount + "/" + WRONG_WAY_MAX_TRIES
+                        + "), retrying. If it keeps happening, " + fix + ".";
+                cooldownUntil = now + WRONG_WAY_RETRY_NS;
+                powerSign = 0;
+                setPower(0);
                 return;
             }
             if (progress >= MIN_PROGRESS) {
                 progressTime = now;
                 progressAngle = current;
-            } else if (now - progressTime >= NO_PROGRESS_NS && Math.abs(target - current) > TOLERANCE) {
-                fault = "No turret encoder movement. Check wiring and clearance.";
-                off();
-                return;
+                wrongWayCount = 0;
+                warning = "";
+            } else if (now - progressTime >= STALL_WARN_NS && Math.abs(target - current) > TOLERANCE) {
+                warning = "Not moving: raise kS / MAX_POWER in Turret.java, or something is blocking it.";
             }
         }
         setPower(power);
