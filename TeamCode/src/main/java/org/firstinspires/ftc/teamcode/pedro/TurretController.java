@@ -60,6 +60,13 @@ public class TurretController {
                 && Math.abs(turret.getAngle()) <= Turret.TOLERANCE;
     }
 
+    /** Clears a turret safety stop and holds center again. */
+    void clearFaultAndCenter() {
+        if (turret == null) return;
+        turret.clearFault();
+        if (turret.hasCableCalibration()) turret.center();
+    }
+
     public void updateHold(Telemetry telemetry) {
         if (turret != null && turret.hasCableCalibration()) {
             turret.update(0, 0, 0);

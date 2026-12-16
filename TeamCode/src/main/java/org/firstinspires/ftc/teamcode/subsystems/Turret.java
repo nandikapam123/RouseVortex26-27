@@ -40,12 +40,12 @@ public class Turret {
     public static double MIN_LIMIT_POWER = 0.08;
 
     // ===================== Control gains (tune!) =====================
-    public static double kP = 1.2;     // power per rad of error
-    public static double kD = 0.03;    // power per rad/s of (target speed - turret speed)
+    public static double kP = 0.6;     // power per rad of error (was 1.2: overshot +-45 deg)
+    public static double kD = 0.10;    // power per rad/s of (target speed - turret speed): braking (was 0.03)
     public static double kV = 0.10;    // feedforward: power per rad/s of target motion
-    public static double kS = 0.12;    // static friction / servo deadband (was 0.06: too weak to start the turret)
-    public static double MAX_POWER = 0.35;   // was 0.22; the joystick moves it smoothly at 0.3
-    public static double TOLERANCE = Math.toRadians(1.5);
+    public static double kS = 0.08;    // static friction / servo deadband
+    public static double MAX_POWER = 0.25;
+    public static double TOLERANCE = Math.toRadians(3);   // close enough: stop pushing (was 1.5)
     public static double RATE_FILTER = 0.3;
 
     // ===================== Mounting (YOUR convention, millimeters) =====================
@@ -282,6 +282,15 @@ public class Turret {
     public Mode getMode()         { return mode; }
     public String getFault()     { return fault; }
     public String getWarning()   { return warning; }
+
+    /** Clears a safety stop so the turret can try again (Turret Tuner uses this). */
+    public void clearFault() {
+        fault = "";
+        warning = "";
+        wrongWayCount = 0;
+        cooldownUntil = 0;
+        resetHistory();
+    }
     public boolean isHomed()      { return RobotState.turretZeroValid; }
     public boolean homingFailed() { return homingFailed; }
     public boolean hasHomeSwitch(){ return homeSwitch != null; }
